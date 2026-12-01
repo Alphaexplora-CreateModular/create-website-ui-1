@@ -377,6 +377,10 @@ export function useProcessViewModel() {
 
       if (Math.abs(delta) < TOUCH_TRIGGER_PX) {
         if (!isLockedRef.current && !introActiveRef.current) return;
+        // Only hold small moves while Process is actually pinned on screen.
+        // Cancelling the first touchmove anywhere else makes iOS Safari
+        // abort the whole scroll gesture, so the page couldn't scroll.
+        if (!sectionFullyInView()) return;
         e.preventDefault();
         return;
       }

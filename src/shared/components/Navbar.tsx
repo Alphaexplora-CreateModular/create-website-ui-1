@@ -113,12 +113,37 @@ export function Navbar({
   // night mode), so its logo needs the opposite mapping from a plain logo
   // sitting directly on the page background.
   const logoSrc = isNight ? "/logo-brown.svg" : "/logo.svg";
-  const plainLogoSrc = isNight ? "/logo.svg" : "/logo-brown.svg";
 
   const TRACK_WIDTH = 100;
   const TRACK_PADDING = 8;
   const KNOB_SIZE = 36;
   const knobTravel = TRACK_WIDTH - TRACK_PADDING * 2 - KNOB_SIZE;
+
+  // Capsule light/dark switch with the CREATE logo as the knob. Shared by the
+  // desktop bar and the mobile/tablet bar (upper-left in both).
+  const themeCapsule = (
+    <button
+      type="button"
+      onClick={onToggleNight}
+      aria-pressed={isNight}
+      aria-label={isNight ? "Switch to light mode" : "Switch to dark mode"}
+      style={{ width: TRACK_WIDTH }}
+      className={`relative flex h-13 shrink-0 items-center overflow-hidden rounded-3xl p-2 shadow-lg transition-colors duration-500 ease-in-out ${toggleTrackClass}`}
+    >
+      <span
+        className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full shadow-sm shadow-black/30 transition-[transform,background-color] duration-500 ease-in-out ${toggleKnobClass}`}
+        style={{
+          transform: isNight ? `translateX(${knobTravel}px)` : "translateX(0px)",
+        }}
+      >
+        <img
+          src={logoSrc}
+          alt="Create Logo"
+          className="h-6 w-auto transition-all duration-500 ease-in-out"
+        />
+      </span>
+    </button>
+  );
 
   const goToTop = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -151,31 +176,7 @@ export function Navbar({
         className={`site-navbar hidden w-full select-none grid-cols-3 items-center px-8 py-3 transition-colors duration-400 lg:grid ${textColorClass}`}
       >
         {/* Left: Logo Toggle */}
-        <div className="flex justify-start">
-          <button
-            type="button"
-            onClick={onToggleNight}
-            aria-pressed={isNight}
-            aria-label="Toggle logo"
-            style={{ width: TRACK_WIDTH }}
-            className={`relative flex h-13 items-center overflow-hidden rounded-3xl p-2 shadow-lg transition-colors duration-500 ease-in-out ${toggleTrackClass}`}
-          >
-            <span
-              className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full shadow-sm shadow-black/30 transition-transform duration-500 ease-in-out ${toggleKnobClass}`}
-              style={{
-                transform: isNight
-                  ? `translateX(${knobTravel}px)`
-                  : "translateX(0px)",
-              }}
-            >
-              <img
-                src={logoSrc}
-                alt="Create Logo"
-                className="h-6 w-auto transition-all duration-500 ease-in-out"
-              />
-            </span>
-          </button>
-        </div>
+        <div className="flex justify-start">{themeCapsule}</div>
 
         {/* Center: Tabs Container */}
         <div className="flex justify-center">
@@ -240,13 +241,7 @@ export function Navbar({
         style={navStyle}
         className={`site-navbar flex w-full select-none items-center justify-between px-5 py-3 transition-colors duration-400 lg:hidden ${textColorClass}`}
       >
-        <Link to="/" onClick={goToTop} className="flex items-center">
-          <img
-            src={plainLogoSrc}
-            alt="Create Logo"
-            className="h-8 w-auto transition-all duration-500 ease-in-out"
-          />
-        </Link>
+        {themeCapsule}
 
         <button
           type="button"

@@ -4,7 +4,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { useServiceOverviewViewModel } from "../viewModels/useServiceOverviewViewModel";
 
 export function ServiceOverview() {
-  const { activeNight, onMouseEnter, onMouseLeave, onClick } =
+  const { activeNight, onPointerEnter, onPointerLeave, onClick } =
     useServiceOverviewViewModel();
 
   // Create a ref for the image wrapper to track its viewport position
@@ -77,8 +77,8 @@ export function ServiceOverview() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: false, amount: 0.35 }}
           transition={{ delay: 0.15, duration: 0.8, ease: "easeOut" }}
-          onMouseEnter={onMouseEnter}
-          onMouseLeave={onMouseLeave}
+          onPointerEnter={onPointerEnter}
+          onPointerLeave={onPointerLeave}
           onClick={onClick}
         >
           <motion.img

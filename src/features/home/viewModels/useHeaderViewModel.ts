@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useScroll, useTransform } from "framer-motion";
 import { drawCover, easeInOutCubic, easeOutCubic } from "../../../shared/utils/canvas";
+import { isMousePointer } from "../../../shared/utils/pointer";
 
 export type NightState = {
   progress: number;
@@ -189,6 +190,8 @@ export function useCouchRevealCanvasViewModel({
     };
 
     const handlePointerMove = (e: PointerEvent) => {
+      // Trail follows the mouse only; touch swipes must stay plain scrolling.
+      if (!isMousePointer(e)) return;
       const { x, y } = getLocalPoint(e.clientX, e.clientY);
       targetPointerRef.current = { x, y };
       lastMoveTimeRef.current = performance.now();
@@ -420,6 +423,7 @@ export function useSpotlightLogoRevealViewModel({
     if (!container || !overlay) return;
 
     const handlePointerMove = (e: PointerEvent) => {
+      if (!isMousePointer(e)) return;
       const rect = container.getBoundingClientRect();
       targetRef.current = {
         x: e.clientX - rect.left,
@@ -427,7 +431,8 @@ export function useSpotlightLogoRevealViewModel({
       };
     };
 
-    const handlePointerEnter = () => {
+    const handlePointerEnter = (e: PointerEvent) => {
+      if (!isMousePointer(e)) return;
       isHoveredRef.current = true;
     };
 
@@ -510,6 +515,86 @@ export type SpotlightLogoRevealViewModel = ReturnType<
   typeof useSpotlightLogoRevealViewModel
 >;
 
+// --- Intro video placement (mobile/tablet) ----------------------------------
+
+// The couch canvas draws /couch-extended.png (the intro video's last frame,
+// extended with more floor below). The 1280x720 intro video lines up with the
+// top band of that image — measured by matching the video's final frame
+// against the image: 97% of the image width, 1.5% in from the left, flush
+// with the top.
+const COUCH_IMG_W = 2816;
+const COUCH_IMG_H = 3061;
+const COUCH_OBJECT_POSITION_X = 50;
+const COUCH_OBJECT_POSITION_Y = 20.29;
+const INTRO_VIDEO_ASPECT = 720 / 1280;
+const INTRO_IN_IMG_LEFT = 0.015;
+const INTRO_IN_IMG_TOP = 0;
+const INTRO_IN_IMG_WIDTH = 0.97;
+// Below this width the screen is portrait-ish, so a full-screen "cover" video
+// would crop the sofa build-up down to its middle. Desktop keeps full-bleed.
+const ALIGN_INTRO_BELOW_PX = 1024;
+
+/**
+ * On phones/tablets, places the intro video exactly over the band of the
+ * couch canvas it corresponds to, so the sofa assembles in the same spot the
+ * final couch image sits and the hand-off to the canvas is seamless.
+ * Returns null on desktop (CSS full-bleed cover is used there).
+ */
+function useAlignedIntroVideoStyle(
+  enabled: boolean,
+  videoRef: React.RefObject<HTMLVideoElement | null>,
+  canvasRef: React.RefObject<HTMLCanvasElement | null>,
+) {
+  const [style, setStyle] = useState<React.CSSProperties | null>(null);
+
+  useLayoutEffect(() => {
+    if (!enabled) return;
+
+    const update = () => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      const parent = video?.parentElement;
+      if (!video || !canvas || !parent) return;
+
+      if (window.innerWidth >= ALIGN_INTRO_BELOW_PX) {
+        setStyle(null);
+        return;
+      }
+
+      // Same cover math as drawCover(), in CSS px. getBoundingClientRect
+      // already includes the couch shell's scale(1.03).
+      const c = canvas.getBoundingClientRect();
+      const p = parent.getBoundingClientRect();
+      const scale = Math.max(c.width / COUCH_IMG_W, c.height / COUCH_IMG_H);
+      const drawW = COUCH_IMG_W * scale;
+      const drawH = COUCH_IMG_H * scale;
+      const imgLeft = (c.width - drawW) * (COUCH_OBJECT_POSITION_X / 100);
+      const imgTop = (c.height - drawH) * (COUCH_OBJECT_POSITION_Y / 100);
+
+      const width = drawW * INTRO_IN_IMG_WIDTH;
+      setStyle({
+        inset: "auto",
+        left: c.left - p.left + imgLeft + drawW * INTRO_IN_IMG_LEFT,
+        top: c.top - p.top + imgTop + drawH * INTRO_IN_IMG_TOP,
+        width,
+        height: width * INTRO_VIDEO_ASPECT,
+        objectFit: "fill",
+        maxWidth: "none",
+      });
+    };
+
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+    };
+  }, [enabled, videoRef, canvasRef]);
+
+  return style;
+}
+
 // --- Home header (composed) --------------------------------------------------
 
 export type HeaderViewModelOptions = {
@@ -526,13 +611,10 @@ export function useHeaderViewModel({
   const isFirstMount = useRef(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // Phones/tablets skip the intro video entirely and land straight on the
-  // couch-reveal canvas (already drawn with cover-fit math), so there's no
-  // video to buffer over a slow mobile connection.
-  const shouldPlayVideo = useRef(
-    playIntroVideo &&
-      (typeof window === "undefined" || window.innerWidth >= 1024),
-  ).current;
+  // The intro plays on every device. If it can't play (e.g. iOS Low Power
+  // Mode blocks autoplay, or the file fails/stalls), skipIntro() below drops
+  // straight to the couch canvas so the scroll lock is never left stuck on.
+  const shouldPlayVideo = useRef(playIntroVideo).current;
 
   const [fadeToCouch, setFadeToCouch] = useState(!shouldPlayVideo);
   const [videoFinished, setVideoFinished] = useState(!shouldPlayVideo);
@@ -547,13 +629,19 @@ export function useHeaderViewModel({
   const couch = useCouchRevealCanvasViewModel({
     daySrc: "/couch-extended.png",
     nightSrc: "/couch-night-extended.png",
-    objectPositionX: 50,
-    objectPositionY: 20.29,
+    objectPositionX: COUCH_OBJECT_POSITION_X,
+    objectPositionY: COUCH_OBJECT_POSITION_Y,
     nightStateRef,
     onToggleNight: (nextNightState) => onToggleNight(nextNightState),
   });
 
   const spotlight = useSpotlightLogoRevealViewModel({ nightStateRef });
+
+  const introVideoStyle = useAlignedIntroVideoStyle(
+    shouldPlayVideo,
+    videoRef,
+    couch.refs.canvasRef,
+  );
 
   const { scrollY } = useScroll();
 
@@ -574,7 +662,72 @@ export function useHeaderViewModel({
       setIsVideoReady(true);
     }, 4000);
 
-    return () => window.clearTimeout(maxLoadingTimer);
+    const video = videoRef.current;
+    let started = false;
+    let skipped = false;
+
+    const removeGestureListeners = () => {
+      window.removeEventListener("touchend", playFromGesture, true);
+      window.removeEventListener("click", playFromGesture, true);
+    };
+
+    const skipIntro = () => {
+      if (started || skipped) return;
+      skipped = true;
+      removeGestureListeners();
+      setIsVideoReady(true);
+      setFadeToCouch(true);
+      setVideoFinished(true);
+    };
+
+    const markStarted = () => {
+      started = true;
+      removeGestureListeners();
+    };
+
+    // iOS only autoplays inline video that is muted *by attribute*. React
+    // sets the `muted` property but never writes the attribute, so iOS
+    // can refuse autoplay. Set every form of it before calling play().
+    if (video) {
+      video.muted = true;
+      video.defaultMuted = true;
+      video.setAttribute("muted", "");
+      video.setAttribute("playsinline", "");
+      video.setAttribute("webkit-playsinline", "");
+    }
+
+    // Low Power Mode (and some data-saver modes) block autoplay entirely,
+    // but still allow play() inside a user gesture. The page is scroll-locked
+    // during the intro, so the user's first touch/swipe starts the video.
+    function playFromGesture() {
+      if (started || skipped || !video) return;
+      video.play().then(markStarted).catch(skipIntro);
+    }
+
+    video?.addEventListener("playing", markStarted);
+    video?.addEventListener("error", skipIntro);
+    video
+      ?.play()
+      .then(markStarted)
+      .catch(() => {
+        if (skipped) return;
+        window.addEventListener("touchend", playFromGesture, true);
+        window.addEventListener("click", playFromGesture, true);
+      });
+
+    // Stall guard: if nothing has started the video (no autoplay, no touch)
+    // after a few seconds, show the couch and unlock scrolling.
+    const stallTimer = window.setTimeout(() => {
+      if (!started) skipIntro();
+    }, 10000);
+
+    return () => {
+      window.clearTimeout(maxLoadingTimer);
+      window.clearTimeout(stallTimer);
+      removeGestureListeners();
+      video?.removeEventListener("playing", markStarted);
+      video?.removeEventListener("error", skipIntro);
+    };
   }, [shouldPlayVideo]);
 
   useEffect(() => {
@@ -690,7 +843,13 @@ export function useHeaderViewModel({
   );
 
   return {
-    state: { shouldPlayVideo, fadeToCouch, videoFinished, isVideoReady },
+    state: {
+      shouldPlayVideo,
+      fadeToCouch,
+      videoFinished,
+      isVideoReady,
+      introVideoStyle,
+    },
     refs: {
       videoRef,
       couch: couch.refs,

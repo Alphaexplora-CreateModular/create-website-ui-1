@@ -163,6 +163,17 @@ select {
 .home-header__video--fade-out {
   opacity: 0;
   pointer-events: none; /* let mouse events reach the couch reveal canvas below */
+  /* Fully hide after the fade so iOS's native play glyph (drawn when autoplay
+     is refused) can't linger on top of the couch. */
+  visibility: hidden;
+  transition: opacity 0.8s ease-in-out, visibility 0s linear 0.8s;
+}
+
+/* Never show iOS's big "tap to play" button on the decorative intro video. */
+.home-header__video::-webkit-media-controls-start-playback-button,
+.home-header__video::-webkit-media-controls {
+  display: none !important;
+  -webkit-appearance: none;
 }
 
 .home-header__ending-couch {
@@ -507,8 +518,10 @@ top: 150px;
   border-color: #3f2f24;
 }
 
-.service-overview__button:hover {
-  opacity: 0.92;
+@media (hover: hover) and (pointer: fine) {
+  .service-overview__button:hover {
+    opacity: 0.92;
+  }
 }
 
 .service-overview__image-wrapper {

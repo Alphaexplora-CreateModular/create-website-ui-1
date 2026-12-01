@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isMousePointer } from "../utils/pointer";
 
 const BLOB_SIZE = 205;
 const POINTER_EASE = 0.09;
@@ -31,6 +32,8 @@ export default function NightPointerBlob({
 
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
+      // Mouse-only: on touch devices the blob would chase swipes.
+      if (!isMousePointer(e)) return;
       targetRef.current = { x: e.clientX, y: e.clientY };
       isExcludedRef.current =
         e.target instanceof Element && !!e.target.closest(EXCLUDED_SELECTOR);

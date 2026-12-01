@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   useHeaderViewModel,
   type CouchRevealCanvasViewModel,
@@ -114,7 +114,8 @@ export function Header({
     playIntroVideo,
     onToggleNight,
   });
-  const { shouldPlayVideo, fadeToCouch, videoFinished, isVideoReady } = state;
+  const { shouldPlayVideo, fadeToCouch, videoFinished, introVideoStyle } =
+    state;
 
   return (
     <section className="home-header relative overflow-hidden">
@@ -133,6 +134,7 @@ export function Header({
       {shouldPlayVideo && (
         <video
           ref={refs.videoRef}
+          style={introVideoStyle ?? undefined}
           className={`home-header__video ${
             fadeToCouch ? "home-header__video--fade-out" : ""
           }`}
@@ -146,38 +148,6 @@ export function Header({
           onTimeUpdate={actions.handleVideoTimeUpdate}
           onEnded={actions.handleVideoEnded}
         />
-      )}
-
-      {shouldPlayVideo && (
-        <AnimatePresence>
-          {!isVideoReady && (
-            <motion.div
-              key="header-loading"
-              className="home-header__loading home-header__inner flex flex-col items-center justify-center mt-20"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.4 }}
-            >
-              <div className="flex items-center gap-3">
-                {[0, 1, 2].map((i) => (
-                  <motion.span
-                    key={i}
-                    className="block w-3.5 h-3.5 rounded-full"
-                    style={{ backgroundColor: "#4C3E39" }}
-                    animate={{ y: [0, -10, 0], opacity: [0.4, 1, 0.4] }}
-                    transition={{
-                      duration: 1,
-                      repeat: Infinity,
-                      ease: "easeInOut",
-                      delay: i * 0.15,
-                    }}
-                  />
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       )}
 
       <motion.div
