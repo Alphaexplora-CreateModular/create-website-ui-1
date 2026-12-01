@@ -515,7 +515,7 @@ export type SpotlightLogoRevealViewModel = ReturnType<
   typeof useSpotlightLogoRevealViewModel
 >;
 
-// --- Intro video placement (mobile/tablet) ----------------------------------
+// --- Intro video placement ---------------------------------------------------
 
 // The couch canvas draws /couch-extended.png (the intro video's last frame,
 // extended with more floor below). The 1280x720 intro video lines up with the
@@ -530,15 +530,14 @@ const INTRO_VIDEO_ASPECT = 720 / 1280;
 const INTRO_IN_IMG_LEFT = 0.015;
 const INTRO_IN_IMG_TOP = 0;
 const INTRO_IN_IMG_WIDTH = 0.97;
-// Below this width the screen is portrait-ish, so a full-screen "cover" video
-// would crop the sofa build-up down to its middle. Desktop keeps full-bleed.
-const ALIGN_INTRO_BELOW_PX = 1024;
 
 /**
- * On phones/tablets, places the intro video exactly over the band of the
+ * Places the intro video exactly over the band of the
  * couch canvas it corresponds to, so the sofa assembles in the same spot the
  * final couch image sits and the hand-off to the canvas is seamless.
- * Returns null on desktop (CSS full-bleed cover is used there).
+ * Used at every screen size: a full-screen "cover" video only matches the
+ * couch canvas on an exact 16:9 window — on portrait phones, tablets, or
+ * taller desktop windows it zooms in and the sofa jumps at the hand-off.
  */
 function useAlignedIntroVideoStyle(
   enabled: boolean,
@@ -555,11 +554,6 @@ function useAlignedIntroVideoStyle(
       const canvas = canvasRef.current;
       const parent = video?.parentElement;
       if (!video || !canvas || !parent) return;
-
-      if (window.innerWidth >= ALIGN_INTRO_BELOW_PX) {
-        setStyle(null);
-        return;
-      }
 
       // Same cover math as drawCover(), in CSS px. getBoundingClientRect
       // already includes the couch shell's scale(1.03).
